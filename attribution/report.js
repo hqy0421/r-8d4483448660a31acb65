@@ -1,4 +1,4 @@
-import { bindEvents, nativePhases, previewPhases } from "./events.js";
+import { bindEvents, nativePhases, previewPhases, queueSpan } from "./events.js";
 import { distribution, intersect, partitionTasks } from "./intervals.js";
 
 export function ownerSummary(rows) {
@@ -20,7 +20,9 @@ export function ownerSummary(rows) {
       handler: distribution(items.map(item => item.handler)),
       exclusive: distribution(items.map(item => item.exclusive)),
       shared: distribution(items.map(item => item.shared)),
-      matched: items.filter(item => item.native !== null).length
+      queue: distribution(items.map(item => item.queue)),
+      matched: items.filter(item => item.native !== null).length,
+      queueMatched: items.filter(item => item.queue !== null).length
     });
   }
   return summaries.sort((a, b) => a.owner.localeCompare(b.owner));
@@ -64,6 +66,8 @@ export function analyseCapture(run) {
   const rows = run.operations.map((op, index) => {
     const phases = previewPhases(op);
     const account = cost.accounts.get(op.id);
+    const nativeEntry = bindings.byOperation.get(op.id) ?? null;
+    const queue = queueSpan(op, nativeEntry);
     return {
       id: op.id,
       owner: op.owner,
@@ -78,8 +82,10 @@ export function analyseCapture(run) {
       handler: phases.handler,
       exclusive: account.exclusive,
       shared: account.shared,
+      queue: queue ? queue.queue : null,
+      queueSpan: queue,
       phases,
-      native: nativePhases(bindings.byOperation.get(op.id)),
+      native: nativePhases(nativeEntry),
       animations: animationLinks(windows[index], animations)
     };
   });

@@ -1,32 +1,37 @@
 const ownerNames = ["writing", "structure", "history"];
-const limitFields = ["latency", "exclusive", "shared"];
+const limitFields = ["latency", "exclusive", "shared", "queue"];
 const fieldNames = [...limitFields, "minimum"];
 
 export const policyFields = Object.freeze({
   latency: "End-to-end p95 (ms)",
   exclusive: "Exclusive long-task peak (ms)",
   shared: "Shared long-task exposure peak (ms)",
+  queue: "Input queue to processing start (ms)",
   minimum: "Minimum completed edits"
 });
 
+// Profile arrays follow fieldNames order: latency, exclusive, shared, queue, minimum.
+// The queue limit covers only the wait from the trusted input timestamp to the
+// native event's processingStart; handler work and post-processing preview waits
+// never consume it.
 const profiles = {
   editorial: {
     name: "Editorial review",
-    writing: [180, 100, 120, 1],
-    structure: [240, 150, 150, 0],
-    history: [180, 100, 120, 0]
+    writing: [180, 100, 120, 50, 1],
+    structure: [240, 150, 150, 80, 0],
+    history: [180, 100, 120, 50, 0]
   },
   interactive: {
     name: "Interactive release",
-    writing: [100, 50, 65, 2],
-    structure: [150, 90, 85, 1],
-    history: [100, 50, 65, 1]
+    writing: [100, 50, 65, 25, 2],
+    structure: [150, 90, 85, 40, 1],
+    history: [100, 50, 65, 25, 1]
   },
   rehearsal: {
     name: "Capture rehearsal",
-    writing: [1500, 1200, 1200, 1],
-    structure: [1500, 1200, 1200, 0],
-    history: [1500, 1200, 1200, 0]
+    writing: [1500, 1200, 1200, 1500, 1],
+    structure: [1500, 1200, 1200, 1500, 0],
+    history: [1500, 1200, 1200, 1500, 0]
   }
 };
 
@@ -71,7 +76,12 @@ export function readPolicy(input) {
     }
     const checked = {};
     for (const field of fieldNames) {
-      checked[field] = readLimit(limits[field], field);
+      // The queue field is the canonical name; tolerate the descriptive aliases
+      // some evidence packs use for the same input-queue budget.
+      const raw = field === "queue"
+        ? (limits.queue ?? limits.inputQueue ?? limits.queueing)
+        : limits[field];
+      checked[field] = readLimit(raw, field);
     }
     owners[owner] = checked;
   }

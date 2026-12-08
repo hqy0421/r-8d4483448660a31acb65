@@ -20,7 +20,10 @@ function sealed(elapsed = 40) {
     version: 1, id: "measurement-" + elapsed, label: "Proof", state: "sealed", documentId: "field-notes",
     firstRevision: 0, lastRevision: 1, origin: 100, start: 10, end: 155,
     capabilities: { event: true, longtask: true }, omittedNative: 0, omittedEdits: 0, dropped: {},
-    native: [],
+    native: [{
+      type: "event", name: "keydown", start: 20, duration: 40,
+      processingStart: 24, processingEnd: 26, interactionId: 7, control: null
+    }],
     operations: [{
       id: 1, run: "measurement-" + elapsed, kind: "replace", owner: "writing", target: "arrival",
       touched: ["arrival"], before: 0, after: 1, dispatch: 22, committed: 26,

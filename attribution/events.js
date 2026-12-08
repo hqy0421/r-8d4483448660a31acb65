@@ -69,6 +69,26 @@ export function nativePhases(entry) {
   };
 }
 
+// Input queue accounting window: from the trusted input occurrence recorded on
+// the operation (its DOM timestamp) until the browser starts processing the
+// matching native dispatch (PerformanceEventTiming.processingStart). The
+// handler's own execution and every wait after processing began (preview
+// render, frame callbacks) are outside this window and never consume queue
+// budget. Returns null when no corresponding native dispatch evidence exists.
+export function queueSpan(operation, entry) {
+  if (!entry) {
+    return null;
+  }
+  const start = Number.isFinite(operation?.input?.time) ? operation.input.time : entry.start;
+  const end = entry.processingStart;
+  return {
+    start,
+    end,
+    queue: Math.max(0, end - start),
+    nativeDelay: Math.max(0, entry.processingStart - entry.start)
+  };
+}
+
 export function previewPhases(op) {
   const receipt = op.receipt;
   const ready = receipt?.status === "frame" && receipt.revision === op.after;

@@ -19,6 +19,7 @@ function phaseTable(row) {
   const phases = row.phases;
   const measures = [
     ["Input to dispatch", phases.dispatchLag],
+    ["Native input queue", row.queue],
     ["Manuscript handler", phases.handler],
     ["Wait for preview", phases.waiting],
     ["Apply preview", phases.rendering],
@@ -32,13 +33,14 @@ function phaseTable(row) {
 function eventDetails(row) {
   if (!row.native) {
     return element("p", {
-      text: "No matching Event Timing entry. Chromium may omit short events."
+      text: "No matching Event Timing entry. The input queue cannot be verified and the release result is 待补录."
     });
   }
   const native = row.native;
   return definition([
     ["Interaction ID", native.interaction || "Unassigned"],
-    ["Input delay", ms(native.inputDelay)],
+    ["Input delay (event start → processing)", ms(native.inputDelay)],
+    ["Input queue (trusted input → processing start)", ms(row.queue)],
     ["Native processing", ms(native.processing)],
     ["Remaining event duration (estimate)", ms(native.presentationEstimate)],
     ["Quantized event duration", ms(native.duration)]
@@ -222,12 +224,13 @@ export class EvidencePane {
       }),
       row.owner,
       ms(row.elapsed),
+      ms(row.queue),
       ms(row.exclusive),
       ms(row.shared),
       row.complete ? "Confirmed" : "Incomplete"
     ]);
     this.#list.replaceChildren(
-      dataTable(["Edit", "Owner", "Result", "Exclusive", "Shared", "Evidence"], data),
+      dataTable(["Edit", "Owner", "Result", "Queue", "Exclusive", "Shared", "Evidence"], data),
       this.#pages(this.#page, rows.length, next => {
         this.#page = next;
         this.#renderEdits();

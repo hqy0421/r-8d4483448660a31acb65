@@ -1,4 +1,14 @@
 import { readPolicy } from "./policy.js";
+import { assessQueueBudget, QUEUE_PENDING_LABEL } from "./queue.js";
+
+export {
+  assessQueueBudget,
+  assessOwnerQueue,
+  evaluateQueueBudget,
+  evaluateQueue,
+  QUEUE_PENDING_CODE,
+  QUEUE_PENDING_LABEL
+} from "./queue.js";
 
 function reason(status, code, fields = {}) {
   return { status, code, ...fields };
@@ -38,6 +48,7 @@ function inspectOwner(owner, limits, summary) {
 export function evaluateBudget(report, input, document) {
   const policy = readPolicy(input);
   const reasons = [];
+  let queueAssessment = null;
   if (!report) {
     reasons.push(reason("hold", "no-recording"));
   } else {
@@ -66,6 +77,10 @@ export function evaluateBudget(report, input, document) {
       const summary = report.owners.find(item => item.owner === owner);
       reasons.push(...inspectOwner(owner, limits, summary));
     }
+    // Dedicated input-queue budget: measured queue peaks block on over-limit,
+    // trusted edits without a matching native dispatch record come back 待补录.
+    queueAssessment = assessQueueBudget(report, policy);
+    reasons.push(...queueAssessment.reasons);
   }
   const blocked = reasons.some(item => item.status === "block");
   return {
@@ -73,7 +88,8 @@ export function evaluateBudget(report, input, document) {
     policy: policy.name,
     evidence: report?.id ?? null,
     revision: document.revision,
-    reasons
+    reasons,
+    queue: queueAssessment
   };
 }
 
@@ -88,6 +104,14 @@ export function explainReason(item) {
       return item.observed + " evidence entries were dropped";
     case "unconfirmed-edit":
       return "No trusted, confirmed result for edits " + item.ids.join(", ");
+    case "queue-evidence": {
+      const list = item.ids.join(", ");
+      const verb = item.ids.length === 1 ? "lacks" : "lack";
+      const noun = item.ids.length === 1 ? "edit" : "edits";
+      return item.owner + " input queue result is " + QUEUE_PENDING_LABEL +
+        ": " + noun + " " + list + " " + verb +
+        " a matching native dispatch (Event Timing) record";
+    }
     case "different-revision":
       return "The current draft differs from the recording end revision";
     case "still-recording":

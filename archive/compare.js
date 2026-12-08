@@ -38,6 +38,7 @@ export function compareRuns(saved, live) {
       latency: delta(before?.latency.p95 ?? null, after?.latency.p95 ?? null),
       exclusive: delta(before?.exclusive.max ?? null, after?.exclusive.max ?? null),
       shared: delta(before?.shared.max ?? null, after?.shared.max ?? null),
+      queue: delta(before?.queue?.max ?? null, after?.queue?.max ?? null),
       referenceMix,
       candidateMix
     });
